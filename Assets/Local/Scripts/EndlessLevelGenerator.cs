@@ -38,11 +38,15 @@ public class EndlessLevelGenerator : MonoBehaviour
     private float nextSpawnY;
     private LevelChunk.ConnectionZone lastExitZone;
     private LevelChunk lastSpawnedPrefab;
+    private Camera trackingCamera;
 
     private void Start()
     {
         if (trackingTarget == null && Camera.main != null)
             trackingTarget = Camera.main.transform;
+
+        if (trackingTarget != null)
+            trackingCamera = trackingTarget.GetComponent<Camera>();
 
         if (firstChunkStartPoint != null)
         {
@@ -57,13 +61,9 @@ public class EndlessLevelGenerator : MonoBehaviour
 
         lastExitZone = initialExitZone;
 
-        // Luôn sinh chunk mở đầu trước tiên (nếu có gán)
         if (starterChunkPrefab != null)
-        {
             SpawnChunk(starterChunkPrefab);
-        }
 
-        // Sinh tiếp các chunk ngẫu nhiên nối lên đỉnh của starterChunk
         EnsureChunksAhead();
     }
 
@@ -168,7 +168,12 @@ public class EndlessLevelGenerator : MonoBehaviour
 
     private void CleanupOldChunks()
     {
-        float despawnLimitY = trackingTarget.position.y - despawnBelowDistance;
+        // Lấy đúng tọa độ mép dưới của màn hình Camera
+        float bottomEdgeY = (trackingCamera != null && trackingCamera.orthographic)
+            ? trackingCamera.transform.position.y - trackingCamera.orthographicSize
+            : trackingTarget.position.y;
+
+        float despawnLimitY = bottomEdgeY - despawnBelowDistance;
 
         while (activeChunks.Count > 0)
         {
@@ -179,7 +184,7 @@ public class EndlessLevelGenerator : MonoBehaviour
                 continue;
             }
 
-            // Chỉ xóa khi toàn bộ khối (kể cả đỉnh của nó) đã tụt sâu dưới tầm nhìn
+            // Chỉ Destroy khi ĐỈNH của chunk cũ đã nằm dưới mép dưới Camera một khoảng despawnBelowDistance
             if (oldest.TopWorldY < despawnLimitY)
             {
                 activeChunks.Dequeue();

@@ -722,7 +722,7 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 1813734382185444156, guid: 8aee87dc75997d64fb64142078bf7128, type: 3}
       propertyPath: wallSide
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 1813734382185444156, guid: 8aee87dc75997d64fb64142078bf7128, type: 3}
       propertyPath: initialDelay
@@ -734,11 +734,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6836872387368556205, guid: 8aee87dc75997d64fb64142078bf7128, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 4.569109
+      value: -4.21
       objectReference: {fileID: 0}
     - target: {fileID: 6836872387368556205, guid: 8aee87dc75997d64fb64142078bf7128, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 73.530556
+      value: 73.13
       objectReference: {fileID: 0}
     - target: {fileID: 6836872387368556205, guid: 8aee87dc75997d64fb64142078bf7128, type: 3}
       propertyPath: m_LocalPosition.z
@@ -774,7 +774,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8149208684244228901, guid: 8aee87dc75997d64fb64142078bf7128, type: 3}
       propertyPath: m_FlipX
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

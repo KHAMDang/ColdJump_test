@@ -1,15 +1,20 @@
+using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
 public class GameOverMenu : MonoBehaviour
 {
+    public GameManager _i;
+
     public void Restart()
     {
-        SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+        _i.LoadLevel(SceneManager.GetActiveScene().buildIndex);
     }
 
     public void Home()
     {
-        SceneManager.LoadScene("MainMenu");
+        _i.LoadLevel(0);
     }
+
+
 }

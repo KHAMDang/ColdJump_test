@@ -5,12 +5,7 @@ public class PauseMenu : MonoBehaviour
 {
     public static bool GameIsPaused = false;
     public GameObject pauseMenuUI;
-
-    // Update is called once per frame
-    void Update()
-    {
-        
-    }
+    public GameManager _i;
 
     public void Resume()
     {
@@ -34,7 +29,8 @@ public class PauseMenu : MonoBehaviour
 
     public void Quit()
     {
-        Resume();
-        SceneManager.LoadScene("MainMenu");
+        GameIsPaused = false;
+        Time.timeScale = 1f;
+        _i.LoadLevel(0);
     }
 }
