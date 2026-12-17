@@ -4,6 +4,21 @@ using UnityEngine;
 
 public class SFXManager : MonoBehaviour
 {
+    private const string SfxMutedPrefKey = "YetiClimb_SfxMuted";
+
+    public static event Action<bool> OnSfxMuteChanged;
+
+    private static bool? cachedSfxMuted;
+    public static bool IsSfxMuted
+    {
+        get
+        {
+            if (!cachedSfxMuted.HasValue)
+                cachedSfxMuted = PlayerPrefs.GetInt(SfxMutedPrefKey, 0) == 1;
+            return cachedSfxMuted.Value;
+        }
+    }
+
     private const int PoolSize = 16;
     private const float SilenceThreshold = 0.015f;
 
@@ -20,6 +35,8 @@ public class SFXManager : MonoBehaviour
     {
         instance = null;
         isQuitting = false;
+        OnSfxMuteChanged = null;
+        cachedSfxMuted = null;
     }
 
     private static SFXManager EnsureInstance()
@@ -90,7 +107,7 @@ public class SFXManager : MonoBehaviour
     /// </summary>
     public static void Play2D(AudioClip clip, float volume = 1f, float pitch = 1f)
     {
-        if (clip == null) return;
+        if (clip == null || IsSfxMuted) return;
         SFXManager mgr = EnsureInstance();
         if (mgr != null)
             mgr.PlayInternal(clip, volume, pitch);
@@ -210,7 +227,36 @@ public class SFXManager : MonoBehaviour
         trimmedCache[original] = original;
         return original;
     }
+
+    public static void ToggleSfx()
+    {
+        SetSfxMuted(!IsSfxMuted);
+    }
+
+    public static void SetSfxMuted(bool muted)
+    {
+        if (IsSfxMuted == muted) return;
+
+        cachedSfxMuted = muted;
+        PlayerPrefs.SetInt(SfxMutedPrefKey, muted ? 1 : 0);
+        PlayerPrefs.Save();
+
+        if (instance != null)
+        {
+            foreach (AudioSource src in instance.pool)
+            {
+                if (src == null) continue;
+                src.mute = muted;
+                if (muted && src.isPlaying)
+                    src.Stop();
+            }
+        }
+
+        OnSfxMuteChanged?.Invoke(muted);
+    }
 }
+
+
 
 [System.Serializable]
 public struct SoundClip

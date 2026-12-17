@@ -202,6 +202,27 @@ public class PlayerMovement : MonoBehaviour
 
     private RigidbodyInterpolation2D defaultInterpolation;
 
+    private void OnEnable()
+    {
+        SFXManager.OnSfxMuteChanged += HandleSfxMuteChanged;
+        HandleSfxMuteChanged(SFXManager.IsSfxMuted);
+    }
+
+    private void OnDisable()
+    {
+        SFXManager.OnSfxMuteChanged -= HandleSfxMuteChanged;
+        ForceStopSuperAndLoops();
+    }
+
+    private void HandleSfxMuteChanged(bool muted)
+    {
+        if (superPoleLoopSource != null)
+            superPoleLoopSource.mute = muted;
+
+        if (superStateLoopSource != null)
+            superStateLoopSource.mute = muted;
+    }
+
     private void Awake()
     {
         rb = GetComponent<Rigidbody2D>();
@@ -226,10 +247,6 @@ public class PlayerMovement : MonoBehaviour
             superStateLoopSource.volume = superStateLoopVolume;
     }
 
-    private void OnDisable()
-    {
-        ForceStopSuperAndLoops();
-    }
 
     private void Update()
     {
@@ -805,6 +822,8 @@ public class PlayerMovement : MonoBehaviour
             superStateLoopSource = CreateChildAudioSource("Loop_SuperStateAudio", true, superStateLoopVolume, 160);
         else
             ConfigureLoopSource(superStateLoopSource, superStateLoopVolume, 160);
+        
+        HandleSfxMuteChanged(SFXManager.IsSfxMuted);
     }
 
     private AudioSource CreateChildAudioSource(string childName, bool isLoop, float volume, int priority)
