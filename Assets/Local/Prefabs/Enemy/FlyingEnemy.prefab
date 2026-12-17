@@ -148,7 +148,10 @@ MonoBehaviour:
   canBeSmashedBySuperDash: 1
   smashSpeedRetention: 0.9
   defeatVfxPrefab: {fileID: 5860211304943528946, guid: e2466c5270b629843b8a5119afaf84cf, type: 3}
+  hitPlayerClip: {fileID: 8300000, guid: 9652c750e7c01044d95fa8f6301ec28d, type: 3}
+  hitPlayerVolume: 0.7
   defeatClip: {fileID: 0}
+  defeatVolume: 1
 --- !u!95 &6178323158946718411
 Animator:
   serializedVersion: 7

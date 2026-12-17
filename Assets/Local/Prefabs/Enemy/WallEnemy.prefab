@@ -152,13 +152,21 @@ MonoBehaviour:
   fallbackShootDuration: 0.45
   useAnimationEvent: 1
   onlyFireWhenPlayerNear: 1
-  verticalDetectionRange: 9
+  verticalDetectionRange: 6
   contactDamage: 1
-  canBeSmashedBySuperDash: 0
+  canBeSmashedBySuperDash: 1
   smashSpeedRetention: 0.9
   defeatVfxPrefab: {fileID: 0}
-  shootClip: {fileID: 0}
+  shootClip: {fileID: 8300000, guid: c80cd240dc8149747a93f8ad2cc53ad2, type: 3}
+  shootVolume: 0.7
   defeatClip: {fileID: 0}
+  defeatVolume: 1
+  hitPlayerClip: {fileID: 8300000, guid: 9652c750e7c01044d95fa8f6301ec28d, type: 3}
+  hitPlayerVolume: 0.7
+  limitShootSfxByDistance: 1
+  shootSfxRange: 8
+  sfxUseVerticalDistanceOnly: 0
+  sfxAttenuateByDistance: 0
 --- !u!95 &2439001655868547934
 Animator:
   serializedVersion: 7

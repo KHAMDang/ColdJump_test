@@ -38,7 +38,9 @@ public class PlayerHealth : MonoBehaviour
 
     [Header("Audio")]
     public AudioClip hurtClip;
+    [Range(0f, 1f)] public float hurtVolume = 1f;
     public AudioClip deathClip;
+    [Range(0f, 1f)] public float deathVolume = 1f;
 
     [Header("Events")]
     public UnityEvent<int, int> OnHealthChanged;
@@ -123,8 +125,8 @@ public class PlayerHealth : MonoBehaviour
         invulnerabilityTimer = invulnerabilityDuration;
         blinkTimer = blinkInterval;
 
-        if (audioSource != null && hurtClip != null)
-            audioSource.PlayOneShot(hurtClip);
+        if (hurtClip != null)
+            SFXManager.Play2D(hurtClip, hurtVolume);
 
         Vector2 pushDir;
         if (customKnockbackDir.HasValue && customKnockbackDir.Value.sqrMagnitude > 0.001f)
@@ -160,8 +162,8 @@ public class PlayerHealth : MonoBehaviour
         sr.enabled = true;
         sr.sortingOrder = 10;
 
-        if (audioSource != null && deathClip != null)
-            audioSource.PlayOneShot(deathClip);
+        if (deathClip != null)
+            SFXManager.Play2D(deathClip, deathVolume);
 
         // Hất văng nhân vật và khóa điều khiển di chuyển
         float dirX = transform.position.x >= damageSourcePos.x ? 1f : -1f;

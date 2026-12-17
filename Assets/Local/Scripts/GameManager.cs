@@ -7,8 +7,11 @@ public class GameManager : MonoBehaviour
     public Animator transition;
     public float transitionTime = 1f;
 
+
     public void LoadLevel(int levelIndex)
     {
+        Time.timeScale = 1f;
+        PauseMenu.GameIsPaused = false;
         StartCoroutine(TransitionAndLoad(levelIndex));
     }
 
@@ -16,7 +19,7 @@ public class GameManager : MonoBehaviour
     {
         transition.SetTrigger("Start");
 
-        yield return new WaitForSeconds(transitionTime);
+        yield return new WaitForSecondsRealtime(transitionTime);
 
         SceneManager.LoadScene(levelIndex);
     }

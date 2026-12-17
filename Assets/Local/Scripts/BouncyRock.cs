@@ -15,6 +15,7 @@ public class BouncyRock : MonoBehaviour
 
     [Header("Feedback")]
     public AudioClip bounceClip;
+    [Range(0f, 1f)] public float bounceVolume = 1f;
     public float squashAmount = 0.2f;
     public float squashReturnSpeed = 12f;
 
@@ -67,7 +68,8 @@ public class BouncyRock : MonoBehaviour
             baseScale.z
         );
 
-        if (audioSource != null && bounceClip != null)
-            audioSource.PlayOneShot(bounceClip);
+        // Thay đoạn if (audioSource != null && bounceClip != null) ... thành:
+        if (bounceClip != null)
+            SFXManager.Play2D(bounceClip, bounceVolume);
     }
 }

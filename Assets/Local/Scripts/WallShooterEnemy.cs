@@ -54,11 +54,26 @@ public class WallShooterEnemy : MonoBehaviour
     public float smashSpeedRetention = 0.9f;
     public GameObject defeatVfxPrefab;
     public AudioClip shootClip;
+    [Range(0f, 1f)] public float shootVolume = 1f;
     public AudioClip defeatClip;
+    [Range(0f, 1f)] public float defeatVolume = 1f;
+    [Tooltip("Âm thanh khi Player va chạm trực tiếp vào quái (ngoài SuperDash).")]
+    public AudioClip hitPlayerClip;
+    [Range(0f, 1f)] public float hitPlayerVolume = 1f;
+
+    [Header("Shoot SFX Distance")]
+    [Tooltip("Chỉ phát tiếng bắn khi Player nằm trong phạm vi Shoot Sfx Range.")]
+    public bool limitShootSfxByDistance = true;
+    [Tooltip("Khoảng cách tối đa (Unity Unit) để nghe được tiếng bắn.")]
+    [Min(0.1f)]
+    public float shootSfxRange = 8f;
+    [Tooltip("Bật: chỉ tính khoảng cách theo trục dọc (Y). Tắt: tính khoảng cách đường chéo 2D.")]
+    public bool sfxUseVerticalDistanceOnly = false;
+    [Tooltip("Tùy chọn: tự giảm dần âm lượng khi Player đứng xa hơn.")]
+    public bool sfxAttenuateByDistance = false;
 
     private SpriteRenderer sr;
     private Animator animator;
-    private AudioSource audioSource;
     private Transform playerTransform;
 
     private float cooldownTimer;
@@ -67,16 +82,20 @@ public class WallShooterEnemy : MonoBehaviour
     private float fireTriggerTime;
     private bool isAttacking;
     private bool hasFiredInCurrentAnim;
+    private bool isDefeated;
 
     public Vector2 FireDirection => wallSide == WallSide.LeftWall ? Vector2.right : Vector2.left;
 
     private void Awake()
     {
+        SFXManager.Prewarm(hitPlayerClip);
         sr = GetComponent<SpriteRenderer>();
         animator = GetComponentInChildren<Animator>();
-        audioSource = GetComponent<AudioSource>();
         cooldownTimer = initialDelay;
         ApplyFacingDirection();
+
+        SFXManager.Prewarm(shootClip);
+        SFXManager.Prewarm(defeatClip);
 
         PlayerMovement player = FindFirstObjectByType<PlayerMovement>();
         if (player != null)
@@ -90,6 +109,8 @@ public class WallShooterEnemy : MonoBehaviour
 
     private void Update()
     {
+        if (isDefeated) return;
+
         // 1. Nếu đang trong chuỗi động tác bắn: chạy trọn vẹn clip để không bị khựng giữa chừng
         if (isAttacking)
         {
@@ -183,7 +204,7 @@ public class WallShooterEnemy : MonoBehaviour
     // Hàm public: tự được gọi theo mốc Fire At Anim Progress hoặc gắn trực tiếp vào Animation Event
     public void Shoot()
     {
-        if (projectilePrefab == null) return;
+        if (isDefeated || projectilePrefab == null) return;
 
         GameObject projObj = Instantiate(projectilePrefab, GetMuzzleWorldPosition(), Quaternion.identity);
         if (projObj.TryGetComponent(out EnemyProjectile projectile))
@@ -191,8 +212,41 @@ public class WallShooterEnemy : MonoBehaviour
             projectile.Initialize(FireDirection);
         }
 
-        if (audioSource != null && shootClip != null)
-            audioSource.PlayOneShot(shootClip);
+        if (TryGetShootSfxVolume(out float finalVolume))
+        {
+            SFXManager.Play2D(shootClip, finalVolume);
+        }
+    }
+
+    private bool TryGetShootSfxVolume(out float finalVolume)
+    {
+        finalVolume = shootVolume;
+        if (shootClip == null) return false;
+        if (!limitShootSfxByDistance) return true;
+
+        if (playerTransform == null)
+        {
+            PlayerMovement player = FindFirstObjectByType<PlayerMovement>();
+            if (player != null)
+                playerTransform = player.transform;
+        }
+
+        if (playerTransform == null) return false;
+
+        float dist = sfxUseVerticalDistanceOnly
+            ? Mathf.Abs(playerTransform.position.y - transform.position.y)
+            : Vector2.Distance(playerTransform.position, transform.position);
+
+        if (dist > shootSfxRange) return false;
+
+        if (sfxAttenuateByDistance && shootSfxRange > 0f)
+        {
+            float factor = 1f - Mathf.Clamp01(dist / shootSfxRange);
+            finalVolume = shootVolume * factor;
+            if (finalVolume <= 0.001f) return false;
+        }
+
+        return true;
     }
 
     private void ApplyFacingDirection()
@@ -216,6 +270,8 @@ public class WallShooterEnemy : MonoBehaviour
 
     private void HandlePlayerContact(Collider2D targetCollider)
     {
+        if (isDefeated) return;
+
         if (canBeSmashedBySuperDash
             && targetCollider.TryGetComponent(out PlayerMovement player)
             && player.CurrentState == PlayerMovement.State.SuperDash)
@@ -225,19 +281,25 @@ public class WallShooterEnemy : MonoBehaviour
             return;
         }
 
-        if (targetCollider.TryGetComponent(out PlayerHealth health))
+        if (targetCollider.TryGetComponent(out PlayerHealth health) && !health.IsDead && !health.IsInvulnerable)
         {
+            if (hitPlayerClip != null)
+                SFXManager.Play2D(hitPlayerClip, hitPlayerVolume);
+
             health.TakeDamage(contactDamage, transform.position);
         }
     }
 
     private void Defeat()
     {
+        if (isDefeated) return;
+        isDefeated = true;
+
         if (defeatVfxPrefab != null)
             Instantiate(defeatVfxPrefab, transform.position, Quaternion.identity);
 
         if (defeatClip != null)
-            AudioSource.PlayClipAtPoint(defeatClip, transform.position);
+            SFXManager.Play2D(defeatClip, defeatVolume);
 
         Destroy(gameObject);
     }
@@ -254,5 +316,21 @@ public class WallShooterEnemy : MonoBehaviour
         Gizmos.color = Color.cyan;
         Gizmos.DrawLine(origin, origin + (Vector3)(FireDirection * 2.5f));
         Gizmos.DrawSphere(origin, 0.08f);
+
+        if (limitShootSfxByDistance)
+        {
+            Gizmos.color = new Color(1f, 0.85f, 0.2f, 0.9f);
+            if (sfxUseVerticalDistanceOnly)
+            {
+                float topY = transform.position.y + shootSfxRange;
+                float bottomY = transform.position.y - shootSfxRange;
+                Gizmos.DrawLine(new Vector3(transform.position.x - 4f, topY, 0f), new Vector3(transform.position.x + 4f, topY, 0f));
+                Gizmos.DrawLine(new Vector3(transform.position.x - 4f, bottomY, 0f), new Vector3(transform.position.x + 4f, bottomY, 0f));
+            }
+            else
+            {
+                Gizmos.DrawWireSphere(transform.position, shootSfxRange);
+            }
+        }
     }
 }

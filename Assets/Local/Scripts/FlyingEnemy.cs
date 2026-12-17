@@ -23,7 +23,14 @@ public class FlyingEnemy : MonoBehaviour
     [Range(0.5f, 1.1f)]
     public float smashSpeedRetention = 0.9f;
     public GameObject defeatVfxPrefab;
+
+    [Header("Audio")]
+    [Tooltip("Âm thanh khi quái va chạm gây sát thương cho Player.")]
+    public AudioClip hitPlayerClip;
+    [Range(0f, 1f)] public float hitPlayerVolume = 1f;
+    [Tooltip("Âm thanh khi quái bị tiêu diệt (SuperDash húc hoặc tự biến mất khi chưa gán Hit Player Clip).")]
     public AudioClip defeatClip;
+    [Range(0f, 1f)] public float defeatVolume = 1f;
 
     private SpriteRenderer sr;
     private Vector2 startPos;
@@ -38,6 +45,9 @@ public class FlyingEnemy : MonoBehaviour
         startPos = transform.position;
         endPos = startPos + patrolOffset;
         hoverSeed = Random.Range(0f, Mathf.PI * 2f);
+
+        SFXManager.Prewarm(hitPlayerClip);
+        SFXManager.Prewarm(defeatClip);
     }
 
     private void Update()
@@ -98,22 +108,29 @@ public class FlyingEnemy : MonoBehaviour
             && player.CurrentState == PlayerMovement.State.SuperDash)
         {
             player.RestoreMomentumAfterSmash(smashSpeedRetention, fromCollision: false);
-            Defeat();
+            Defeat(playDefeatSfx: true);
             return;
         }
 
         if (targetCollider.TryGetComponent(out PlayerHealth health) && !health.IsDead)
         {
+            // Bỏ qua nếu đang bất tử để không spam SFX va chạm
+            if (health.IsInvulnerable) return;
+
+            if (hitPlayerClip != null)
+                SFXManager.Play2D(hitPlayerClip, hitPlayerVolume);
+
             health.TakeDamage(damage, transform.position);
 
             if (disappearOnContact)
             {
-                Defeat();
+                // Nếu đã phát hitPlayerClip thì không phát đè defeatClip
+                Defeat(playDefeatSfx: hitPlayerClip == null);
             }
         }
     }
 
-    private void Defeat()
+    private void Defeat(bool playDefeatSfx = true)
     {
         if (isDefeated) return;
         isDefeated = true;
@@ -121,8 +138,8 @@ public class FlyingEnemy : MonoBehaviour
         if (defeatVfxPrefab != null)
             Instantiate(defeatVfxPrefab, transform.position, Quaternion.identity);
 
-        if (defeatClip != null)
-            AudioSource.PlayClipAtPoint(defeatClip, transform.position);
+        if (playDefeatSfx && defeatClip != null)
+            SFXManager.Play2D(defeatClip, defeatVolume);
 
         Destroy(gameObject);
     }

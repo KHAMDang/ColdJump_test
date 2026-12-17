@@ -12,8 +12,11 @@ public class PlayerMovement : MonoBehaviour
     public Sprite[] launchSprites;
     [Tooltip("Các frame animation lặp lại khi Yeti đang rơi xuống.")]
     public Sprite[] fallingSprites;
-    [Tooltip("Các frame animation khi kích hoạt Super Dash (tùy chọn).")]
+    [Tooltip("Các frame animation riêng của Player khi kích hoạt Super Dash.")]
     public Sprite[] superDashSprites;
+    [Tooltip("Tốc độ khung hình (FPS) cho animation riêng của Player khi Super Dash.")]
+    [Min(1f)]
+    public float superDashAnimFps = 14f;
     [Tooltip("Sprite hiển thị khi đứng yên trên mặt đất (hoặc dự phòng nếu chưa gán mảng trên).")]
     public Sprite idleAirSprite;
     [Tooltip("Tốc độ chạy khung hình (FPS) cho animation launch và rơi.")]
@@ -36,6 +39,26 @@ public class PlayerMovement : MonoBehaviour
     public float idleAnimFps = 8f;
     [Tooltip("Tích chọn nếu ảnh sprite đứng/chạy gốc đang quay mặt sang TRÁI.")]
     public bool spriteFacesLeftByDefault = true;
+
+    [Header("Super Overlay VFX (Lớp phủ mờ đè lên animation Super của Player)")]
+    [Tooltip("SpriteRenderer con nằm đè lên Player (tự tìm/tạo object con SuperOverlayVFX nếu để trống).")]
+    public SpriteRenderer superOverlayRenderer;
+    [Tooltip("Kéo 4 frame theo đúng thứ tự: 1027 -> 1029 -> 1031 -> 1033.")]
+    public Sprite[] superOverlayFrames;
+    [Min(1f)]
+    public float overlayAnimFps = 12f;
+    [Tooltip("Màu phủ (kênh Alpha được điều khiển trực tiếp bởi thanh Super Overlay Alpha bên dưới).")]
+    public Color overlayColor = Color.white;
+    [Tooltip("Độ mờ Alpha của 4 ảnh phủ lên trên (0.25 - 0.5 để thấy rõ animation Super của Player bên dưới).")]
+    [Range(0f, 1f)]
+    public float superOverlayAlpha = 0.4f;
+    [Tooltip("Để trống sẽ tự nằm cùng Sorting Layer với Player và cao hơn +1 Order.")]
+    public string overlaySortingLayer = "VFX";
+    public int overlaySortingOrder = 5;
+    [Tooltip("Tự xoay mũi hiệu ứng theo hướng bay của Yeti khi SuperDash.")]
+    public bool rotateOverlayWithVelocity = true;
+    [Min(0.05f)]
+    public float minVelocityForRotation = 0.25f;
 
     [Header("Movement & Grounded")]
     public float groundMoveSpeed = 6f;
@@ -89,6 +112,33 @@ public class PlayerMovement : MonoBehaviour
     [Header("Audio")]
     public AudioSource audioSource;
 
+    [Tooltip("Audio phát 1 lần khi Yeti chạm/bám vào xà.")]
+    public AudioClip poleGrabClip;
+    [Range(0f, 1f)] public float poleGrabVolume = 0.85f;
+
+    [Tooltip("Audio phát 1 lần khi Yeti phóng/nhảy lên khỏi xà (gồm cả SuperDash).")]
+    public AudioClip jumpUpFromPoleClip;
+    [Range(0f, 1f)] public float jumpUpFromPoleVolume = 0.85f;
+
+    [Tooltip("Audio phát 1 lần khi Yeti buông/nhảy xuống khỏi xà.")]
+    public AudioClip jumpDownFromPoleClip;
+    [Range(0f, 1f)] public float jumpDownFromPoleVolume = 0.85f;
+
+    [Tooltip("Audio lặp liên tục khi đang xoay trên Super Pole.")]
+    public AudioClip superPoleSpinLoopClip;
+    [Range(0f, 1f)] public float superPoleLoopVolume = 0.45f;
+
+    [Tooltip("Audio lặp liên tục khi đang ở trạng thái SuperDash.")]
+    public AudioClip superStateLoopClip;
+    [Range(0f, 1f)] public float superStateLoopVolume = 0.5f;
+
+    [Tooltip("Âm lượng cho các âm thanh đi kèm trên thanh xà (gãy xà gỉ, whoosh điểm ngọt).")]
+    [Range(0f, 1f)] public float poleExtraSfxVolume = 0.85f;
+
+    [Tooltip("Để trống để script tự tạo AudioSource con riêng, tránh đè hoặc ngắt tiếng của object khác.")]
+    public AudioSource superPoleLoopSource;
+    public AudioSource superStateLoopSource;
+
     public State CurrentState { get; private set; } = State.Airborne;
     // Lưu vận tốc ngay trước bước tính va chạm vật lý để húc vỡ băng không bị mất đà
     public Vector2 PreCollisionVelocity { get; private set; }
@@ -140,6 +190,12 @@ public class PlayerMovement : MonoBehaviour
     private float idleAnimTimer;
     private bool isFacingRight = true;
 
+    private bool isSuperStateActive;
+    private bool isSuperPoleSpinning;
+    private bool loopsPaused;
+    private int superOverlayFrameIndex;
+    private float superOverlayFrameTimer;
+
     public float CameraFocusY => (CurrentState == State.Swinging && currentPole != null)
         ? currentPole.GetWorldPoint(slideOffset).y
         : transform.position.y;
@@ -151,10 +207,40 @@ public class PlayerMovement : MonoBehaviour
         rb = GetComponent<Rigidbody2D>();
         sr = GetComponent<SpriteRenderer>();
         defaultInterpolation = rb.interpolation;
+
+        EnsureSuperOverlayRenderer();
+        EnsureAudioSources();
+        PreloadAllAudioClips();
+        SetSuperOverlayVisible(false);
+    }
+
+    private void OnValidate()
+    {
+        if (superOverlayRenderer != null)
+            ApplyOverlayColor();
+
+        if (superPoleLoopSource != null)
+            superPoleLoopSource.volume = superPoleLoopVolume;
+
+        if (superStateLoopSource != null)
+            superStateLoopSource.volume = superStateLoopVolume;
+    }
+
+    private void OnDisable()
+    {
+        ForceStopSuperAndLoops();
     }
 
     private void Update()
     {
+        if (Time.timeScale == 0f)
+        {
+            PauseLoops();
+            return;
+        }
+
+        ResumeLoopsIfNeeded();
+
         ReadTiltInput();
         ReadActionInput();
 
@@ -174,6 +260,8 @@ public class PlayerMovement : MonoBehaviour
         {
             UpdateAirAndGroundAnimation();
         }
+
+        UpdateSuperStateEffects();
     }
 
     private void ReadTiltInput()
@@ -285,6 +373,7 @@ public class PlayerMovement : MonoBehaviour
             {
                 CurrentState = State.Airborne;
                 sr.color = Color.white;
+                SyncSuperStateEffects(false);
             }
             actionPressed = false;
             return;
@@ -347,7 +436,10 @@ public class PlayerMovement : MonoBehaviour
         playedWhooshThisCycle = false;
         iceSlideVelocity = 0f;
         accumulatedSpinAngle = 0f;
-        
+
+        PlaySfx(poleGrabClip, poleGrabVolume);
+        SetSuperPoleLoop(pole.isSuperPole);
+
         UpdateSwing();
     }
 
@@ -374,11 +466,11 @@ public class PlayerMovement : MonoBehaviour
 
             if (accumulatedSpinAngle >= maxSpinAngle)
             {
-                if (audioSource != null && currentPole.breakClip != null)
-                    audioSource.PlayOneShot(currentPole.breakClip);
+                if (currentPole.breakClip != null)
+                    SFXManager.Play2D(currentPole.breakClip, poleExtraSfxVolume);
 
                 currentPole.BreakPole();
-                DropFromPole(Vector2.zero);
+                DropFromPole(Vector2.zero, false);
                 return;
             }
         }
@@ -435,8 +527,8 @@ public class PlayerMovement : MonoBehaviour
             if (inSweetSpot && !playedWhooshThisCycle)
             {
                 playedWhooshThisCycle = true;
-                if (audioSource != null && currentPole.whooshClip != null)
-                    audioSource.PlayOneShot(currentPole.whooshClip);
+                if (currentPole.whooshClip != null)
+                    SFXManager.Play2D(currentPole.whooshClip, poleExtraSfxVolume);
             }
         }
     }
@@ -447,6 +539,7 @@ public class PlayerMovement : MonoBehaviour
         Vector2 launchAxis = currentPole.transform.up;
         bool isSuper = currentPole.isSuperPole && phase >= superSweetSpotThreshold;
         currentPole.ResetVisualState();
+        SetSuperPoleLoop(false);
 
         lastPole = currentPole;
         currentPole = null;
@@ -456,30 +549,55 @@ public class PlayerMovement : MonoBehaviour
         rb.interpolation = defaultInterpolation;
         transform.rotation = Quaternion.identity;
         sr.sortingOrder = 1;
-
-        if (idleAirSprite != null)
-            sr.sprite = idleAirSprite;
+        airAnimTimer = 0f;
 
         Vector2 launchVelocity;
         if (isSuper)
         {
             CurrentState = State.SuperDash;
+            wasFallingLastFrame = false;
             launchVelocity = launchAxis * superLaunchForce;
+            rb.linearVelocity = launchVelocity;
+
+            // Hiển thị ngay frame đầu của animation Super riêng của Player
+            if (superDashSprites != null && superDashSprites.Length > 0)
+                sr.sprite = superDashSprites[0];
+            else if (launchSprites != null && launchSprites.Length > 0)
+                sr.sprite = launchSprites[0];
+
+            PlaySfx(jumpUpFromPoleClip, jumpUpFromPoleVolume);
+            SyncSuperStateEffects(true);
+            UpdateSuperOverlayAnimationAndRotation();
+            return;
+        }
+
+        CurrentState = State.Airborne;
+        if (phase <= 0f)
+        {
+            // Trong vùng đáy (dropZoneThreshold): lực phóng = 0, Yeti buông tay và rơi xuống
+            wasFallingLastFrame = true;
+            launchVelocity = new Vector2(moveInput * 2.5f, 0f);
+
+            if (fallingSprites != null && fallingSprites.Length > 0)
+                sr.sprite = fallingSprites[0];
+            else if (idleAirSprite != null)
+                sr.sprite = idleAirSprite;
+
+            PlaySfx(jumpDownFromPoleClip, jumpDownFromPoleVolume);
         }
         else
         {
-            CurrentState = State.Airborne;
-            if (phase <= 0f)
-            {
-                // Trong vùng đáy (dropZoneThreshold): lực phóng = 0, Yeti buông tay và rơi xuống
-                launchVelocity = new Vector2(moveInput * 2.5f, 0f);
-            }
-            else
-            {
-                float curvedPhase = Mathf.Pow(phase, launchCurveExponent);
-                float force = Mathf.Lerp(minUpwardLaunchForce, maxLaunchForce, curvedPhase);
-                launchVelocity = launchAxis * force + new Vector2(moveInput * 2.5f, 0f);
-            }
+            wasFallingLastFrame = false;
+            float curvedPhase = Mathf.Pow(phase, launchCurveExponent);
+            float force = Mathf.Lerp(minUpwardLaunchForce, maxLaunchForce, curvedPhase);
+            launchVelocity = launchAxis * force + new Vector2(moveInput * 2.5f, 0f);
+
+            if (launchSprites != null && launchSprites.Length > 0)
+                sr.sprite = launchSprites[0];
+            else if (idleAirSprite != null)
+                sr.sprite = idleAirSprite;
+
+            PlaySfx(jumpUpFromPoleClip, jumpUpFromPoleVolume);
         }
 
         rb.linearVelocity = launchVelocity;
@@ -497,12 +615,16 @@ public class PlayerMovement : MonoBehaviour
             if (pole.IsBroken || (pole == lastPole && regrabTimer > 0f)) return;
             AttachToPole(pole);
         }
-
     }
-    private void DropFromPole(Vector2 exitVelocity)
+
+    private void DropFromPole(Vector2 exitVelocity, bool playDropSfx = true)
     {
         if (currentPole != null)
             currentPole.ResetVisualState();
+
+        SetSuperPoleLoop(false);
+        if (playDropSfx)
+            PlaySfx(jumpDownFromPoleClip, jumpDownFromPoleVolume);
 
         lastPole = currentPole;
         currentPole = null;
@@ -521,7 +643,7 @@ public class PlayerMovement : MonoBehaviour
 
     private void UpdateAirAndGroundAnimation()
     {
-        // 1. Trạng thái Super Dash
+        // 1. Trạng thái Super Dash (Animation riêng của Player nằm dưới lớp phủ Alpha thấp)
         if (CurrentState == State.SuperDash)
         {
             sr.flipX = false;
@@ -535,7 +657,10 @@ public class PlayerMovement : MonoBehaviour
             if (dashSet != null && dashSet.Length > 0)
             {
                 airAnimTimer += Time.deltaTime;
-                int index = Mathf.FloorToInt(airAnimTimer * airAnimFps) % dashSet.Length;
+                float fps = (superDashSprites != null && superDashSprites.Length > 0)
+                    ? superDashAnimFps
+                    : airAnimFps;
+                int index = Mathf.FloorToInt(airAnimTimer * fps) % dashSet.Length;
                 sr.sprite = dashSet[index];
             }
             else if (idleAirSprite != null)
@@ -591,7 +716,6 @@ public class PlayerMovement : MonoBehaviour
         bool isRunning = Mathf.Abs(moveInput) > runInputThreshold;
         if (isRunning)
         {
-            // Chỉ cập nhật hướng mặt khi nhân vật thực sự đang di chuyển
             isFacingRight = moveInput > 0f;
         }
 
@@ -609,7 +733,6 @@ public class PlayerMovement : MonoBehaviour
             return;
         }
 
-        // Đứng yên (Idle) — giữ nguyên hướng mặt isFacingRight vừa lưu
         runAnimTimer = 0f;
         if (idleSprites != null && idleSprites.Length > 0)
         {
@@ -621,6 +744,293 @@ public class PlayerMovement : MonoBehaviour
         {
             sr.sprite = idleAirSprite;
         }
+    }
+
+    // --- Xử lý lớp phủ Super (Alpha thấp) & Audio tách kênh không đè object khác ---
+
+    private void EnsureSuperOverlayRenderer()
+    {
+        if (superOverlayRenderer == null)
+        {
+            Transform existing = transform.Find("SuperOverlayVFX");
+            if (existing != null)
+            {
+                superOverlayRenderer = existing.GetComponent<SpriteRenderer>();
+                if (superOverlayRenderer == null)
+                    superOverlayRenderer = existing.gameObject.AddComponent<SpriteRenderer>();
+            }
+            else
+            {
+                GameObject overlayObj = new GameObject("SuperOverlayVFX");
+                overlayObj.transform.SetParent(transform, false);
+                overlayObj.transform.localPosition = Vector3.zero;
+                superOverlayRenderer = overlayObj.AddComponent<SpriteRenderer>();
+            }
+        }
+
+        if (!string.IsNullOrEmpty(overlaySortingLayer))
+        {
+            superOverlayRenderer.sortingLayerName = overlaySortingLayer;
+            superOverlayRenderer.sortingOrder = overlaySortingOrder;
+        }
+        else
+        {
+            superOverlayRenderer.sortingLayerID = sr.sortingLayerID;
+            superOverlayRenderer.sortingOrder = sr.sortingOrder + 1;
+        }
+
+        ApplyOverlayColor();
+    }
+
+    private void ApplyOverlayColor()
+    {
+        if (superOverlayRenderer == null) return;
+        Color c = overlayColor;
+        c.a = superOverlayAlpha;
+        superOverlayRenderer.color = c;
+    }
+
+    private void EnsureAudioSources()
+    {
+        if (audioSource != null)
+            audioSource.spatialBlend = 0f;
+
+        // Tách cứng 2 kênh lặp độc lập, hạ priority = 160 để không chiếm voice của object khác
+        if (superPoleLoopSource == null || superPoleLoopSource == audioSource)
+            superPoleLoopSource = CreateChildAudioSource("Loop_SuperPoleAudio", true, superPoleLoopVolume, 160);
+        else
+            ConfigureLoopSource(superPoleLoopSource, superPoleLoopVolume, 160);
+
+        if (superStateLoopSource == null || superStateLoopSource == audioSource || superStateLoopSource == superPoleLoopSource)
+            superStateLoopSource = CreateChildAudioSource("Loop_SuperStateAudio", true, superStateLoopVolume, 160);
+        else
+            ConfigureLoopSource(superStateLoopSource, superStateLoopVolume, 160);
+    }
+
+    private AudioSource CreateChildAudioSource(string childName, bool isLoop, float volume, int priority)
+    {
+        Transform existing = transform.Find(childName);
+        GameObject obj = existing != null ? existing.gameObject : new GameObject(childName);
+        if (existing == null)
+            obj.transform.SetParent(transform, false);
+
+        AudioSource src = obj.GetComponent<AudioSource>();
+        if (src == null)
+            src = obj.AddComponent<AudioSource>();
+
+        src.playOnAwake = false;
+        src.spatialBlend = 0f;
+        src.loop = isLoop;
+        src.volume = volume;
+        src.priority = priority;
+        return src;
+    }
+
+    private void ConfigureLoopSource(AudioSource src, float volume, int priority)
+    {
+        src.playOnAwake = false;
+        src.spatialBlend = 0f;
+        src.loop = true;
+        src.volume = volume;
+        src.priority = priority;
+    }
+
+    private void PreloadAllAudioClips()
+    {
+        PreloadOneShotClip(poleGrabClip);
+        PreloadOneShotClip(jumpUpFromPoleClip);
+        PreloadOneShotClip(jumpDownFromPoleClip);
+
+        PreloadLoopClip(superPoleSpinLoopClip);
+        PreloadLoopClip(superStateLoopClip);
+    }
+
+    private void PreloadOneShotClip(AudioClip clip)
+    {
+        if (clip == null) return;
+        if (clip.loadState == AudioDataLoadState.Unloaded)
+            clip.LoadAudioData();
+        SFXManager.Prewarm(clip);
+    }
+
+    private void PreloadLoopClip(AudioClip clip)
+    {
+        if (clip != null && clip.loadState == AudioDataLoadState.Unloaded)
+            clip.LoadAudioData();
+    }
+
+    private void UpdateSuperStateEffects()
+    {
+        bool nowInSuper = CurrentState == State.SuperDash;
+        if (nowInSuper != isSuperStateActive)
+        {
+            SyncSuperStateEffects(nowInSuper);
+        }
+
+        if (isSuperStateActive)
+        {
+            UpdateSuperOverlayAnimationAndRotation();
+        }
+
+        if (isSuperPoleSpinning && (CurrentState != State.Swinging || currentPole == null || !currentPole.isSuperPole))
+        {
+            SetSuperPoleLoop(false);
+        }
+    }
+
+    private void SyncSuperStateEffects(bool active)
+    {
+        if (isSuperStateActive == active) return;
+        isSuperStateActive = active;
+
+        SetSuperOverlayVisible(active);
+
+        if (active)
+        {
+            superOverlayFrameIndex = 0;
+            superOverlayFrameTimer = 0f;
+            if (superOverlayRenderer != null && superOverlayFrames != null && superOverlayFrames.Length > 0)
+                superOverlayRenderer.sprite = superOverlayFrames[0];
+
+            StartLoop(superStateLoopSource, superStateLoopClip, superStateLoopVolume);
+        }
+        else
+        {
+            StopLoop(superStateLoopSource);
+        }
+    }
+
+    private void UpdateSuperOverlayAnimationAndRotation()
+    {
+        if (superOverlayRenderer == null) return;
+
+        ApplyOverlayColor();
+
+        if (superOverlayFrames != null && superOverlayFrames.Length > 1)
+        {
+            superOverlayFrameTimer += Time.deltaTime;
+            float frameDuration = 1f / overlayAnimFps;
+
+            while (superOverlayFrameTimer >= frameDuration)
+            {
+                superOverlayFrameTimer -= frameDuration;
+                superOverlayFrameIndex = (superOverlayFrameIndex + 1) % superOverlayFrames.Length;
+                superOverlayRenderer.sprite = superOverlayFrames[superOverlayFrameIndex];
+            }
+        }
+
+        if (rotateOverlayWithVelocity && rb != null)
+        {
+            Vector2 vel = rb.linearVelocity;
+            if (vel.sqrMagnitude >= minVelocityForRotation * minVelocityForRotation)
+            {
+                // Sprite hướng lên trên (+Y) nên trừ 90 độ so với trục +X
+                float angle = Mathf.Atan2(vel.y, vel.x) * Mathf.Rad2Deg - 90f;
+                superOverlayRenderer.transform.rotation = Quaternion.Euler(0f, 0f, angle);
+            }
+        }
+        else
+        {
+            superOverlayRenderer.transform.localRotation = Quaternion.identity;
+        }
+    }
+
+    private void SetSuperOverlayVisible(bool visible)
+    {
+        if (superOverlayRenderer == null) return;
+        superOverlayRenderer.enabled = visible;
+        ApplyOverlayColor();
+        if (!visible)
+            superOverlayRenderer.transform.localRotation = Quaternion.identity;
+    }
+
+    private void SetSuperPoleLoop(bool isSpinning)
+    {
+        if (isSuperPoleSpinning == isSpinning) return;
+        isSuperPoleSpinning = isSpinning;
+
+        if (isSpinning)
+            StartLoop(superPoleLoopSource, superPoleSpinLoopClip, superPoleLoopVolume);
+        else
+            StopLoop(superPoleLoopSource);
+    }
+
+    private void PlaySfx(AudioClip clip, float volume)
+    {
+        if (clip == null) return;
+        SFXManager.Play2D(clip, volume);
+    }
+
+    private void StartLoop(AudioSource source, AudioClip clip, float volume)
+    {
+        if (source == null || clip == null) return;
+        if (source.clip != clip)
+            source.clip = clip;
+
+        source.volume = volume;
+        source.loop = true;
+
+        if (Time.timeScale == 0f)
+        {
+            loopsPaused = true;
+            return;
+        }
+
+        if (!source.isPlaying)
+            source.Play();
+    }
+
+    private void PauseLoops()
+    {
+        if (loopsPaused) return;
+        loopsPaused = true;
+        if (superPoleLoopSource != null) superPoleLoopSource.Pause();
+        if (superStateLoopSource != null) superStateLoopSource.Pause();
+    }
+
+    private void ResumeLoopsIfNeeded()
+    {
+        if (!loopsPaused) return;
+        loopsPaused = false;
+        ResumeOrPlayLoop(superPoleLoopSource, isSuperPoleSpinning, superPoleSpinLoopClip, superPoleLoopVolume);
+        ResumeOrPlayLoop(superStateLoopSource, isSuperStateActive, superStateLoopClip, superStateLoopVolume);
+    }
+
+    private void ResumeOrPlayLoop(AudioSource source, bool shouldPlay, AudioClip clip, float volume)
+    {
+        if (!shouldPlay || source == null || clip == null) return;
+        source.volume = volume;
+
+        if (source.clip != clip)
+        {
+            source.clip = clip;
+            source.loop = true;
+            source.Play();
+            return;
+        }
+
+        source.UnPause();
+        if (!source.isPlaying)
+        {
+            source.loop = true;
+            source.Play();
+        }
+    }
+
+    private void StopLoop(AudioSource source)
+    {
+        if (source != null && source.isPlaying)
+            source.Stop();
+    }
+
+    private void ForceStopSuperAndLoops()
+    {
+        isSuperStateActive = false;
+        isSuperPoleSpinning = false;
+        loopsPaused = false;
+        SetSuperOverlayVisible(false);
+        StopLoop(superPoleLoopSource);
+        StopLoop(superStateLoopSource);
     }
 
     /// <summary>
@@ -638,16 +1048,17 @@ public class PlayerMovement : MonoBehaviour
         if (!keepSuperDash || CurrentState != State.SuperDash)
             CurrentState = State.Airborne;
 
+        SyncSuperStateEffects(CurrentState == State.SuperDash);
+
         rb.linearVelocity = bounceVelocity;
         PreCollisionVelocity = bounceVelocity;
 
-        // Reset animation bay lên ngay khoảnh khắc bật nảy
         airAnimTimer = 0f;
         wasFallingLastFrame = bounceVelocity.y <= 0.1f;
     }
 
     /// <summary>
-    /// Giữ hướng bay xuyên qua vật cản và nhân vận tốc theo tỷ lệ retentionMultiplier (< 1 để giảm tốc)
+    /// Giữ hướng bay xuyên qua vật cản và nhân vận tốc theo tỷ lệ retentionMultiplier (nhỏ hơn 1 để giảm tốc)
     /// </summary>
     public void RestoreMomentumAfterSmash(float retentionMultiplier = 0.75f, bool fromCollision = true)
     {
@@ -675,6 +1086,9 @@ public class PlayerMovement : MonoBehaviour
             currentPole = null;
             regrabTimer = regrabCooldown;
         }
+
+        SetSuperPoleLoop(false);
+        SyncSuperStateEffects(false);
 
         rb.bodyType = RigidbodyType2D.Dynamic;
         rb.interpolation = defaultInterpolation;

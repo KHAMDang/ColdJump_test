@@ -123,8 +123,9 @@ public class EnemyProjectile : MonoBehaviour
                 Destroy(vfx, hitVfxLifetime);
         }
 
+        // Thay AudioSource.PlayClipAtPoint(hitClip, transform.position); thành:
         if (hitClip != null)
-            AudioSource.PlayClipAtPoint(hitClip, transform.position);
+            SFXManager.Play2D(hitClip);
 
         Destroy(gameObject);
     }

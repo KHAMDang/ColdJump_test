@@ -106,7 +106,8 @@ MonoBehaviour:
   upwardBias: 1
   preserveSuperDash: 0
   bounceCooldown: 0.12
-  bounceClip: {fileID: 0}
+  bounceClip: {fileID: 8300000, guid: 5b22f10110312a34fb8a24d82ad5582b, type: 3}
+  bounceVolume: 0.5
   squashAmount: 0
   squashReturnSpeed: 0
 --- !u!58 &304247614873366013

@@ -11,8 +11,8 @@ public class PauseMenu : MonoBehaviour
     {
         if(GameIsPaused == true)
         {
-            pauseMenuUI.SetActive(false);
             Time.timeScale = 1f;
+            pauseMenuUI.SetActive(false);
             GameIsPaused = false;
         }
     }
@@ -21,8 +21,8 @@ public class PauseMenu : MonoBehaviour
     {
         if(GameIsPaused == false)
         {
-            pauseMenuUI.SetActive(true);
             Time.timeScale = 0f;
+            pauseMenuUI.SetActive(true);
             GameIsPaused = true;
         }
     }
