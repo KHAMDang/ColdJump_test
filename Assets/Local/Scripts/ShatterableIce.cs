@@ -12,7 +12,7 @@ public class ShatterableIce : MonoBehaviour
     public GameObject shatterVfxPrefab;
     public AudioClip shatterClip;
 
-    [Header("Bounce Settings (Khi KHÔNG ở trạng thái SuperDash)")]
+    [Header("Bounce Settings")]
     [Tooltip("Lực bật tối thiểu khi Yeti chạm vào khối băng ở trạng thái thường.")]
     public float bounceForce = 14f;
     [Tooltip("Độ ưu tiên đẩy lên trên (0 = bật đúng theo góc va chạm, 1 = luôn bật thẳng lên).")]
