@@ -2985,7 +2985,20 @@ MonoBehaviour:
   firstChunkStartPoint: {fileID: 263742165}
   chunksContainer: {fileID: 0}
   starterChunkPrefab: {fileID: 3521018186536406029, guid: 436f150c159c9b1459d8721ce161c20c, type: 3}
-  chunkPrefabs: []
+  chunkPrefabs:
+  - {fileID: 3521018186536406029, guid: ee6bf0fe3db17de49849fefe7029d78d, type: 3}
+  - {fileID: 3521018186536406029, guid: 90075df7c3b060a46a30e47a1f5a2abb, type: 3}
+  - {fileID: 7398904375935511916, guid: ffe5c541aed2e5c4eb304524856b98ab, type: 3}
+  - {fileID: 7398904375935511916, guid: 2296e16fe67490344924e6a5ad94fc3e, type: 3}
+  - {fileID: 7398904375935511916, guid: 3a6c78e8ed090d646a8b110aed068f7d, type: 3}
+  - {fileID: 7398904375935511916, guid: c2a5e7a5f81fbf74fbe3dd0775bca629, type: 3}
+  - {fileID: 7398904375935511916, guid: 46d9e70ca43a0cd44ae579c82f3081c0, type: 3}
+  - {fileID: 7398904375935511916, guid: 8cc8b7cdfd56a3c4bad84f093d6b881c, type: 3}
+  - {fileID: 7398904375935511916, guid: a77c3dd0463419048a06924937f5529f, type: 3}
+  - {fileID: 3521018186536406029, guid: dda966f92fb33984f8f772a98ed4b414, type: 3}
+  - {fileID: 7398904375935511916, guid: ff1be39203271284aa68396cafefa745, type: 3}
+  - {fileID: 7398904375935511916, guid: 56df9a381150dbf44aefcd4c5cd5d544, type: 3}
+  - {fileID: 7398904375935511916, guid: cc1b6028540b53444bf48ea07a265f00, type: 3}
   spawnAheadDistance: 25
   despawnBelowDistance: 20
   enforceConnectionZones: 1
@@ -4598,6 +4611,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: GameManager
       objectReference: {fileID: 0}
+    - target: {fileID: 2237912243126160472, guid: 22fd4e9ce3ccaab4e9f1b60732d0c994, type: 3}
+      propertyPath: m_IsActive
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 7523264720074370190, guid: 22fd4e9ce3ccaab4e9f1b60732d0c994, type: 3}
       propertyPath: m_LocalPosition.x
       value: 225.06061
@@ -4926,11 +4943,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5229762597342396206, guid: 0f323a71a364f01499438775faf7c4e2, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 0
+      value: 0.1
       objectReference: {fileID: 0}
     - target: {fileID: 5229762597342396206, guid: 0f323a71a364f01499438775faf7c4e2, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -3.21
+      value: -3
       objectReference: {fileID: 0}
     - target: {fileID: 5229762597342396206, guid: 0f323a71a364f01499438775faf7c4e2, type: 3}
       propertyPath: m_LocalPosition.z
@@ -4972,6 +4989,10 @@ PrefabInstance:
       propertyPath: deathClip
       value: 
       objectReference: {fileID: 8300000, guid: 929698c6f2790d44b9b2c1514f30dcaa, type: 3}
+    - target: {fileID: 8662419788493266849, guid: 0f323a71a364f01499438775faf7c4e2, type: 3}
+      propertyPath: maxHealth
+      value: 5
+      objectReference: {fileID: 0}
     - target: {fileID: 8662419788493266849, guid: 0f323a71a364f01499438775faf7c4e2, type: 3}
       propertyPath: hurtVolume
       value: 0.2

@@ -246,6 +246,7 @@ MonoBehaviour:
   - {fileID: 21300000, guid: 85712986e35df4f43aa4e74e22b7031b, type: 3}
   - {fileID: 21300000, guid: 9faa6fd00d1c02547b24b37b2180c50d, type: 3}
   - {fileID: 21300000, guid: 5c6aaabf27e271d4797f4c248aba393f, type: 3}
+  superDashAnimFps: 14
   idleAirSprite: {fileID: 0}
   airAnimFps: 14
   loopLaunchAnimation: 1
@@ -291,6 +292,19 @@ MonoBehaviour:
   - {fileID: 21300000, guid: fd3121decfbf9714a9e1af3b022b2d4e, type: 3}
   idleAnimFps: 8
   spriteFacesLeftByDefault: 1
+  superOverlayRenderer: {fileID: 0}
+  superOverlayFrames:
+  - {fileID: 21300000, guid: 033bd13d9afbf2742ae38d43eb22e21e, type: 3}
+  - {fileID: 21300000, guid: cc98f7be42535ed41b54cf626325e07b, type: 3}
+  - {fileID: 21300000, guid: bf0e9da2cdd0f9b4e9de41cd8cbcee37, type: 3}
+  - {fileID: 21300000, guid: ae06b92dbe45a4e428555b19b9efffab, type: 3}
+  overlayAnimFps: 12
+  overlayColor: {r: 1, g: 1, b: 1, a: 1}
+  superOverlayAlpha: 0.4
+  overlaySortingLayer: VFX
+  overlaySortingOrder: 5
+  rotateOverlayWithVelocity: 1
+  minVelocityForRotation: 0.25
   groundMoveSpeed: 6
   airControlAccel: 20
   maxAirSpeed: 7
@@ -320,6 +334,19 @@ MonoBehaviour:
   superSweetSpotThreshold: 0.82
   superDashExitVelocity: 8
   audioSource: {fileID: 0}
+  poleGrabClip: {fileID: 8300000, guid: 8cb6a405aaf679c43a75b136c04e5d00, type: 3}
+  poleGrabVolume: 1
+  jumpUpFromPoleClip: {fileID: 8300000, guid: d771f507ce1e4644a8038ec858ab326b, type: 3}
+  jumpUpFromPoleVolume: 0.2
+  jumpDownFromPoleClip: {fileID: 8300000, guid: ab4992239dcc2b643a04be8dc7c10363, type: 3}
+  jumpDownFromPoleVolume: 0.2
+  superPoleSpinLoopClip: {fileID: 8300000, guid: 3adb0ee73ccbaf34abc031fe013fb589, type: 3}
+  superPoleLoopVolume: 0.45
+  superStateLoopClip: {fileID: 8300000, guid: 856d23516c77586448715f2811abe4ea, type: 3}
+  superStateLoopVolume: 0.5
+  poleExtraSfxVolume: 0.85
+  superPoleLoopSource: {fileID: 0}
+  superStateLoopSource: {fileID: 0}
 --- !u!114 &8662419788493266849
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -332,7 +359,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 435f9c01882467d4fa19d47f79dfbdd9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  maxHealth: 3
+  maxHealth: 5
   invulnerabilityDuration: 1.2
   blinkInterval: 0.08
   knockbackHorizontalSpeed: 0
@@ -350,9 +377,11 @@ MonoBehaviour:
   deathJumpForce: 10
   deathHorizontalForce: 3
   disableCollidersOnDeath: 1
-  onDeathEventDelay: 1.1
-  hurtClip: {fileID: 0}
-  deathClip: {fileID: 0}
+  onDeathEventDelay: 1.6
+  hurtClip: {fileID: 8300000, guid: 8c9ffb2c7e98b8144a2dc49ec6fe0796, type: 3}
+  hurtVolume: 0.2
+  deathClip: {fileID: 8300000, guid: 929698c6f2790d44b9b2c1514f30dcaa, type: 3}
+  deathVolume: 0.5
   OnHealthChanged:
     m_PersistentCalls:
       m_Calls: []
@@ -361,7 +390,19 @@ MonoBehaviour:
       m_Calls: []
   OnDeath:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 0}
+        m_TargetAssemblyTypeName: UnityEngine.GameObject, UnityEngine
+        m_MethodName: SetActive
+        m_Mode: 6
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 1
+        m_CallState: 2
 --- !u!114 &4429299035184952430
 MonoBehaviour:
   m_ObjectHideFlags: 0

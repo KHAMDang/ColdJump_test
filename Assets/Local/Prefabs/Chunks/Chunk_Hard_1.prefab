@@ -11,7 +11,7 @@ GameObject:
   - component: {fileID: 5294808336959788521}
   - component: {fileID: 7398904375935511916}
   m_Layer: 0
-  m_Name: 1
+  m_Name: Chunk_Hard_1
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -60,9 +60,9 @@ MonoBehaviour:
   previewWidth: 10
   entryZone: 0
   exitZone: 0
-  minSpawnHeight: 0
+  minSpawnHeight: 600
   maxSpawnHeight: -1
-  spawnWeight: 10
+  spawnWeight: 5
   canRepeatConsecutively: 0
 --- !u!1001 &269374408867091030
 PrefabInstance:
